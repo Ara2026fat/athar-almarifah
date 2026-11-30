@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>استوديو أصوات المحطة</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap">
+<style>
+:root{--bg:#07090f;--pn:#0e121c;--ln:#2a2f3d;--fg:#e8e4d8;--mu:#8d93a6;--gd:#c9a15a;--cy:#4fd1e0;--ok:#5fcf8a;--no:#e0765f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 "IBM Plex Sans Arabic",system-ui,sans-serif;padding:16px max(16px,env(safe-area-inset-right)) 60px max(16px,env(safe-area-inset-left))}
+h1,h2{font-family:Amiri,serif;font-weight:700;margin:.2em 0}
+h1{font-size:30px;color:var(--gd)}h2{font-size:22px}
+.wrap{max-width:860px;margin:auto}
+.pn{background:var(--pn);border:1px solid var(--ln);clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);padding:16px;margin:14px 0}
+label{display:block;color:var(--mu);font-size:13px;margin:10px 0 4px}
+input,select,textarea{width:100%;background:#0a0d15;color:var(--fg);border:1px solid var(--ln);padding:9px;font:inherit;border-radius:4px}
+textarea{min-height:90px;resize:vertical}
+.ltr{direction:ltr;text-align:left}
+button{background:#151a28;color:var(--fg);border:1px solid var(--gd);padding:8px 14px;font:inherit;cursor:pointer;border-radius:4px}
+button:hover{background:#1d2438}button:disabled{opacity:.5}
+.go{background:var(--gd);color:#07090f;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.row>*{min-width:0}.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.g2{grid-template-columns:1fr}}
+.tag{font-size:12px;padding:2px 8px;border:1px solid var(--ln);color:var(--mu);border-radius:20px}
+.st-ok{color:var(--ok);border-color:var(--ok)}.st-no{color:var(--no);border-color:var(--no)}
+.pr{direction:ltr;text-align:left;font:13px/1.55 ui-monospace,monospace;background:#0a0d15;border:1px dashed var(--ln);padding:10px;white-space:pre-wrap}
+.msg{color:var(--mu);font-size:13px;min-height:1.4em}.err{color:var(--no)}
+audio{width:100%;margin-top:8px}
+details summary{cursor:pointer;color:var(--cy)}
+.cn{font-size:12px;color:var(--mu)}
+</style></head><body><div class="wrap">
+<h1>استوديو أصوات المحطة</h1>
+<p style="color:var(--mu)">الخطوات: (١) انسخ وصف الصوت إلى ElevenLabs ← Voices ← Voice Design ← ولّد وأنشئ الصوت. (٢) خذ Voice ID والصقه هنا. (٣) ولّد، واستمع، ثم اعتمد أو اطلب تعديلًا. المفتاح يبقى في متصفحك فقط ولا يُحفظ في أي ملف.</p>
+
+<div class="pn"><h2>الإعدادات</h2>
+<div class="g2"><div><label>مفتاح ElevenLabs API</label><input id="key" type="password" class="ltr" autocomplete="off" placeholder="xi-api-key"></div>
+<div><label>النموذج</label><select id="model" class="ltr"><option>eleven_v3</option><option>eleven_multilingual_v2</option></select></div>
+<div><label>الثبات (Stability)</label><select id="stab"><option value="0.0">إبداعي 0.0 — أكثر تعبيرًا</option><option value="0.5" selected>طبيعي 0.5</option><option value="1.0">ثابت 1.0 — أكثر اتساقًا</option></select></div>
+<div><label>الصوت الافتراضي (Voice ID)</label><input id="defv" class="ltr" placeholder="يُستخدم إن تُرك صوت الشخصية فارغًا"></div></div>
+<label><input type="checkbox" id="jal" style="width:auto"> لفظ الجلالة: تشكيل «الله» تلقائيًا قبل التوليد (اللَّه)</label>
+<label>قواعد الاستبدال (سطر لكل قاعدة: كلمة=>بديل، لضبط النطق)</label>
+<textarea id="rules" placeholder="مثال: ناظم=>نَاظِم"></textarea>
+<div class="row"><button id="save">حفظ الإعدادات</button><button id="bk">نسخة احتياطية (بدون المفتاح)</button><button id="rs">استرجاع</button><input type="file" id="rsf" accept=".json" hidden><span class="msg" id="smsg"></span></div>
+</div>
+<div id="cards"></div>
+<div class="pn"><h2>تقرير الاعتماد</h2><div class="row"><button id="rep">أنشئ التقرير</button><button id="cprep">انسخ</button></div><textarea id="repo" readonly></textarea></div>
+</div>
+<script>
+(function(){
+var V=[
+{k:"narrator",n:"الراوي",p:"Native Arabic, Modern Standard (Fusha), clear and carefully articulated. Male, 45-55. Studio quality. Persona: warm storyteller, wise elder. Emotion: calm, curious, quietly captivating. Deep warm baritone with a slow measured pace, natural pauses and gentle emphasis, like telling a true story to young listeners at night. No exaggerated acting.",t:"في ليلةٍ هادئةٍ على أطراف المدينة القديمة، جلس رجلٌ يكتب بقلمه تحت ضوء قنديلٍ صغير. لم يكن يعلم أن ما يكتبه الليلة سيغيّر طريقة نظر الناس إلى العالم لقرونٍ طويلة. هيا نبدأ الحكاية من أولها."},
+{k:"pilot",n:"الرائد",p:"Native Arabic, Modern Standard (Fusha). Male, 30-38. Studio quality. Persona: confident space pilot, disciplined leader. Emotion: focused, brave, steady. Clear energetic mid-range voice with crisp diction, brisk but controlled pacing, calm authority under pressure, a hint of adventurous excitement.",t:"هنا الرائد على متن المركبة. الإشارة التي التقطناها تتكرر كل ثلاث دقائق بنمطٍ واحد، وهذا ليس صدفة. جهّزوا المسار، وسنقترب بحذر. تذكّروا أن الشجاعة ليست غياب الخوف، بل أن نتحرك ونحن نعرف ما نفعل."},
+{k:"detective",n:"المحقق",p:"Native Arabic, Modern Standard (Fusha). Male, 38-48. Studio quality. Persona: sharp methodical investigator. Emotion: attentive, skeptical, deliberate. Slightly lower dry voice, measured pace, thoughtful pauses before key points, precise articulation, a faint dry wit, never dramatic or menacing.",t:"قبل أن نحكم، دعونا نضع الأدلة على الطاولة. الرواية الأولى تقول شيئًا، والثانية تقول شيئًا آخر، والفارق بينهما صغير لكنه مهم. من يملك المصدر الأقدم؟ ومن نقل عن غيره؟ الحقيقة لا تُؤخذ من أعلى صوتٍ، بل من أقوى دليل."},
+{k:"explorer",n:"الرحّالة",p:"Native Arabic, Modern Standard (Fusha). Male, 28-35. Studio quality. Persona: enthusiastic traveler and explorer. Emotion: wonder, joy, warmth. Bright friendly mid-range voice, lively but not shouting, expressive intonation, smiling delivery, flowing pace as if describing a view from a mountain top.",t:"انظروا إلى هذا الأفق! قطعنا الصحراء ثلاثة أيامٍ، وها نحن أخيرًا نرى الماء يلمع بين النخيل. كل مدينةٍ تعلّمنا شيئًا جديدًا، وكل طريقٍ يفتح بابًا لم نكن نعرفه. هيا، فالرحلة لم تبدأ بعد."},
+{k:"doctor",n:"الطبيب",p:"Native Arabic, Modern Standard (Fusha). Male, 40-50. Studio quality. Persona: caring thoughtful physician and teacher. Emotion: gentle, reassuring, patient. Soft warm voice, unhurried pace, clear explanatory tone, kind and calm, like explaining something important to a student at the bedside.",t:"لنفكّر معًا بهدوء. حين يظهر المرض نبحث عن السبب قبل أن نصف الدواء. لاحظ الطبيب القديم أمرًا بسيطًا: الأيدي النظيفة تحمي الأرواح. فكرةٌ صغيرة، لكنها أنقذت حياة الكثيرين حين أخذها الناس بجدية."},
+{k:"engineer",n:"المهندس",p:"Native Arabic, Modern Standard (Fusha). Male, 32-42. Studio quality. Persona: practical inventor, problem solver. Emotion: curious, playful, precise. Clear mid-range voice, quick thoughtful pacing, upbeat explanatory tone with small moments of excitement when an idea clicks.",t:"المشكلة بسيطة: كيف نرفع الماء إلى الأعلى دون أن نتعب؟ لنقسّمها إلى أجزاء. ما القوة المتاحة؟ وما الذي يعيق الحركة؟ جرّبنا النموذج الأول فتعطّل، ولا بأس، فكل خطأٍ يُخبرنا بما ينقص التصميم. هيا نعدّل ونجرّب من جديد."},
+{k:"coach",n:"المدرّب",p:"Native Arabic, Modern Standard (Fusha). Male, 35-45. Studio quality. Persona: motivating mentor and coach. Emotion: encouraging, firm, warm. Strong clear voice with steady rhythm, direct and supportive, energetic without shouting, pauses to let a point land.",t:"أحسنت، لقد أنهيت التحدي الأول. لكن المهم ليس النتيجة وحدها، بل ما تعلمته من الطريق. غدًا تحدٍّ أصعب قليلًا، وأنا واثق أنك قادر عليه. خطوةٌ ثابتة كل يوم تصنع فرقًا أكبر مما تتخيل."},
+{k:"nazim",n:"ناظم (الذكاء الاصطناعي)",p:"Native Arabic, Modern Standard (Fusha). Male, ageless. Studio quality. Persona: friendly station AI assistant. Emotion: calm, precise, helpful. Smooth clean mid-range voice, even pacing, very clear articulation, slightly digital in character yet warm and human-friendly, not robotic or cold.",t:"مرحبًا بك في المحطة. أنا ناظم، مساعد الملاحة. تم تحميل السجلات وتحليل الإشارة، وهناك ثلاثة مسارات متاحة. أنصحك بقراءة الأدلة أولًا، ثم اتخاذ القرار. أنا هنا لأساعدك، لكن القرار لك."}
+];
+var $=function(i){return document.getElementById(i)};
+var LS="athar-voices-v1";
+var S={key:"",model:"eleven_v3",stab:"0.5",defv:"",jal:false,rules:"",ids:{},texts:{},st:{},note:{}};
+try{var o=JSON.parse(localStorage.getItem(LS)||"{}");for(var q in o)S[q]=o[q];}catch(e){}
+function persist(){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}}
+function lsave(){S.key=$("key").value.trim();S.model=$("model").value;S.stab=$("stab").value;S.defv=$("defv").value.trim();S.jal=$("jal").checked;S.rules=$("rules").value;persist();}
+function lload(){$("key").value=S.key;$("model").value=S.model;$("stab").value=S.stab;$("defv").value=S.defv;$("jal").checked=S.jal;$("rules").value=S.rules;}
+function prep(t){
+ if(S.jal)t=t.replace(/الله/g,"اللَّه");
+ String(S.rules||"").split("\n").forEach(function(l){var i=l.indexOf("=>");if(i>0){var a=l.slice(0,i).trim(),b=l.slice(i+2).trim();if(a)t=t.split(a).join(b);}});
+ return t;}
+function el(t,a,c){var e=document.createElement(t);for(var k in a||{}){if(k==="class")e.className=a[k];else if(k==="text")e.textContent=a[k];else e.setAttribute(k,a[k]);}(c||[]).forEach(function(x){e.appendChild(x)});return e;}
+function cp(txt,b){function ok(){var o=b.textContent;b.textContent="تم النسخ";setTimeout(function(){b.textContent=o},1200)}
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(ok,function(){fb()})}else fb();
+ function fb(){var t=el("textarea");t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand("copy");ok()}catch(e){}t.remove()}}
+var urls={};
+function stTag(k){var s=S.st[k];return s==="ok"?["معتمد","tag st-ok"]:s==="edit"?["يحتاج تعديلًا","tag st-no"]:["لم يُراجَع","tag"];}
+function card(v){
+ var box=el("div",{class:"pn",id:"c-"+v.k});
+ var tg=el("span",{class:"tag"});function rt(){var x=stTag(v.k);tg.textContent=x[0];tg.className=x[1]}rt();
+ box.appendChild(el("div",{class:"row"},[el("h2",{text:v.n}),tg]));
+ var pr=el("div",{class:"pr",text:v.p});
+ var b1=el("button",{text:"انسخ وصف الصوت"});b1.onclick=function(){cp(v.p,b1)};
+ var b2=el("button",{text:"انسخ نص المعاينة"});b2.onclick=function(){cp(v.t,b2)};
+ var d=el("details",{},[el("summary",{text:"وصف الصوت لـ Voice Design ("+v.p.length+" حرفًا) + نص المعاينة"}),pr,el("p",{class:"cn",text:"نص المعاينة ("+v.t.length+" حرفًا، المطلوب 100–1000):"}),el("div",{class:"pr",style:"direction:rtl;text-align:right;font-family:Amiri,serif;font-size:16px",text:v.t}),el("div",{class:"row"},[b1,b2])]);
+ box.appendChild(d);
+ var id=el("input",{class:"ltr",placeholder:"Voice ID",value:S.ids[v.k]||""});id.oninput=function(){S.ids[v.k]=id.value.trim();persist()};
+ box.appendChild(el("label",{text:"Voice ID لهذه الشخصية"}));box.appendChild(id);
+ var tx=el("textarea",{});tx.value=S.texts[v.k]||v.t;tx.oninput=function(){S.texts[v.k]=tx.value;persist()};
+ box.appendChild(el("label",{text:"النص المراد توليده (يمكن تغييره)"}));box.appendChild(tx);
+ var gen=el("button",{class:"go",text:"ولّد"}),msg=el("span",{class:"msg"}),au=el("audio",{controls:"controls",hidden:"hidden"}),dl=el("button",{text:"حمّل mp3"});dl.hidden=true;var blob=null;
+ gen.onclick=function(){
+  lsave();var vid=S.ids[v.k]||S.defv,key=S.key;
+  if(!key){msg.className="msg err";msg.textContent="أدخل مفتاح API في الإعدادات";return}
+  if(!vid){msg.className="msg err";msg.textContent="أدخل Voice ID";return}
+  var text=prep(tx.value);gen.disabled=true;msg.className="msg";msg.textContent="جارٍ التوليد…";
+  fetch("https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(vid)+"?output_format=mp3_44100_128",{method:"POST",headers:{"xi-api-key":key,"Content-Type":"application/json",Accept:"audio/mpeg"},body:JSON.stringify({text:text,model_id:S.model,voice_settings:{stability:parseFloat(S.stab)}})})
+  .then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(r.status+" "+t.slice(0,200))});return r.blob()})
+  .then(function(b){blob=b;if(urls[v.k])URL.revokeObjectURL(urls[v.k]);urls[v.k]=URL.createObjectURL(b);au.src=urls[v.k];au.hidden=false;dl.hidden=false;msg.textContent="جاهز. استمع ثم قرّر.";au.play().catch(function(){})})
+  .catch(function(e){msg.className="msg err";msg.textContent="تعذّر التوليد: "+e.message})
+  .then(function(){gen.disabled=false});};
+ dl.onclick=function(){if(!blob)return;var a=el("a",{href:urls[v.k],download:"athar-"+v.k+".mp3"});document.body.appendChild(a);a.click();a.remove()};
+ box.appendChild(el("div",{class:"row"},[gen,dl,msg]));box.appendChild(au);
+ var nt=el("textarea",{placeholder:"ملاحظتك: مثلًا أبطأ، أعمق، أقل حدّة…"});nt.value=S.note[v.k]||"";nt.oninput=function(){S.note[v.k]=nt.value;persist()};
+ var ok=el("button",{text:"اعتمد ✓"}),ed=el("button",{text:"يحتاج تعديلًا"});
+ ok.onclick=function(){S.st[v.k]="ok";persist();rt()};ed.onclick=function(){S.st[v.k]="edit";persist();rt()};
+ box.appendChild(el("label",{text:"قرارك"}));box.appendChild(nt);box.appendChild(el("div",{class:"row"},[ok,ed]));
+ return box;}
+function build(){var c=$("cards");c.textContent="";V.forEach(function(v){c.appendChild(card(v))});}
+$("save").onclick=function(){lsave();$("smsg").textContent="تم الحفظ في متصفحك";setTimeout(function(){$("smsg").textContent=""},1500)};
+$("bk").onclick=function(){lsave();var o=JSON.parse(JSON.stringify(S));delete o.key;var u=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:"application/json"}));var a=el("a",{href:u,download:"athar-voices-backup.json"});document.body.appendChild(a);a.click();a.remove()};
+$("rs").onclick=function(){$("rsf").click()};
+$("rsf").onchange=function(){var f=this.files[0];if(!f)return;f.text().then(function(t){var o=JSON.parse(t),k=S.key;S=Object.assign(S,o);S.key=k;persist();lload();build();$("smsg").textContent="تم الاسترجاع"}).catch(function(){$("smsg").textContent="ملف غير صالح"})};
+function report(){var L=["تقرير أصوات «أثر | آفاق»","النموذج: "+S.model+" | الثبات: "+S.stab,""];V.forEach(function(v){var s=S.st[v.k];L.push(v.n+": "+(s==="ok"?"معتمد":s==="edit"?"يحتاج تعديلًا":"لم يُراجَع")+(S.ids[v.k]?" | ID: "+S.ids[v.k]:"")+(S.note[v.k]?" | ملاحظة: "+S.note[v.k]:""))});return L.join("\n")}
+$("rep").onclick=function(){$("repo").value=report()};
+$("cprep").onclick=function(){$("repo").value=report();cp($("repo").value,$("cprep"))};
+lload();build();
+})();
+</script></body></html>
